@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: cc_reel_aggregator
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/cc_reel_aggregator
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./src:/app/src
+      - ./static:/app/static
+      - temp_files:/tmp/cc_reel_aggregator
+
+  worker:
+    build: .
+    command: celery -A src.cc_reel_aggregator.core.celery worker --loglevel=info
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/cc_reel_aggregator
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./src:/app/src
+      - temp_files:/tmp/cc_reel_aggregator
+
+volumes:
+  postgres_data:
+  redis_data:
+  temp_files:
